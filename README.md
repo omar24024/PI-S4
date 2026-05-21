@@ -310,3 +310,4 @@ pip install transformers torch sentencepiece
 ---
 
 *Projet développé dans le cadre d'une recherche universitaire sur la détection automatique de contenus nocifs en Mauritanie.*
+# PI-S4
