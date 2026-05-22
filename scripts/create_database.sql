@@ -1,179 +1,103 @@
 -- ============================================================
--- FakeGuard - Script SQL CORRIGÉ (compatible WampServer)
--- INSTRUCTIONS :
---   1. Ouvrez phpMyAdmin → cliquez sur "fakeguard_db" à gauche
---   2. Cliquez sur l'onglet "SQL"
---   3. Collez ce script et cliquez "Exécuter"
+-- FakeGuard - Script SQL avec noms de tables en Français
 -- ============================================================
 
 USE fakeguard_db;
 
 -- ============================================================
--- TABLE : Utilisateurs administrateurs
+-- 1. TABLE : Utilisateurs du système
+-- Ancien nom : fg_users
 -- ============================================================
-CREATE TABLE IF NOT EXISTS fg_users (
-    id              INT AUTO_INCREMENT PRIMARY KEY,
-    email           VARCHAR(100) NOT NULL UNIQUE,
-    username        VARCHAR(50)  NOT NULL UNIQUE,
-    full_name       VARCHAR(100) NOT NULL DEFAULT '',
-    password        VARCHAR(100) NOT NULL,
-    role            ENUM('superadmin','admin','analyst','viewer') DEFAULT 'analyst',
-    is_active       TINYINT(1) DEFAULT 1,
-    is_staff        TINYINT(1) DEFAULT 0,
-    is_superuser    TINYINT(1) DEFAULT 0,
-    date_joined     DATETIME DEFAULT CURRENT_TIMESTAMP,
-    last_login      DATETIME NULL,
-    last_login_ip   VARCHAR(39) NULL,
-    profile_image   VARCHAR(100) NULL,
-    INDEX idx_email (email),
-    INDEX idx_role  (role)
+CREATE TABLE IF NOT EXISTS fg_utilisateurs (
+    id           INT AUTO_INCREMENT PRIMARY KEY,
+    email        VARCHAR(100) NOT NULL UNIQUE,
+    username     VARCHAR(50)  NOT NULL UNIQUE,
+    password     VARCHAR(100) NOT NULL,
+    role         ENUM('admin', 'analyst', 'viewer') DEFAULT 'analyst',
+    is_active    TINYINT(1) DEFAULT 1,
+    date_joined  DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
--- TABLE : Journal d'activité
--- ============================================================
-CREATE TABLE IF NOT EXISTS fg_activity_logs (
-    id          INT AUTO_INCREMENT PRIMARY KEY,
-    user_id     INT NULL,
-    action      ENUM('login','logout','analyze','collect','export','delete') NOT NULL,
-    description TEXT NOT NULL,
-    ip_address  VARCHAR(39) NULL,
-    timestamp   DATETIME DEFAULT CURRENT_TIMESTAMP,
-    metadata    JSON,
-    FOREIGN KEY (user_id) REFERENCES fg_users(id) ON DELETE SET NULL,
-    INDEX idx_user_timestamp (user_id, timestamp)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ============================================================
--- TABLE : Catégories de contenus nocifs
+-- 2. TABLE : Catégories de classification
+-- Ancien nom : fg_categories (Reste identique)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS fg_categories (
-    id                          INT AUTO_INCREMENT PRIMARY KEY,
-    `key`                       VARCHAR(30) NOT NULL UNIQUE,
-    name                        VARCHAR(100) NOT NULL,
-    description                 TEXT,
-    severity                    ENUM('low','medium','high','critical') DEFAULT 'medium',
-    color_hex                   VARCHAR(7) DEFAULT '#3B82F6',
-    icon                        VARCHAR(50) DEFAULT 'alert-circle',
-    is_active                   TINYINT(1) DEFAULT 1,
-    mauritanian_law_reference   TEXT,
-    facebook_policy_reference   TEXT
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    `key`       VARCHAR(30) NOT NULL UNIQUE,git remote -v
+    name        VARCHAR(100) NOT NULL,
+    severity    ENUM('low', 'medium', 'high', 'critical') DEFAULT 'medium',
+    color_hex   VARCHAR(7) DEFAULT '#3B82F6'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
--- TABLE : Contenus collectés
+-- 3. TABLE : Contenus collectés (Posts)
+-- Ancien nom : fg_collected_contents
 -- ============================================================
-CREATE TABLE IF NOT EXISTS fg_collected_contents (
-    id                  INT AUTO_INCREMENT PRIMARY KEY,
-    platform            ENUM('facebook','tiktok','twitter','manual') DEFAULT 'facebook',
-    content_type        ENUM('post','comment','video','image','audio','live','story','reel') DEFAULT 'post',
-    content_url         VARCHAR(100) NOT NULL,
-    post_id             VARCHAR(100) DEFAULT '',
-    text_content        LONGTEXT NOT NULL,
-    original_language   VARCHAR(10) DEFAULT 'unknown',
-    account_name        VARCHAR(100) NOT NULL,
-    account_id          VARCHAR(100) DEFAULT '',
-    account_url         VARCHAR(100) DEFAULT '',
-    account_followers   INT NULL,
-    published_at        DATETIME NULL,
-    collected_at        DATETIME DEFAULT CURRENT_TIMESTAMP,
-    link_status         ENUM('active','deleted','inaccessible','restricted','unknown') DEFAULT 'unknown',
-    link_checked_at     DATETIME NULL,
-    likes_count         INT DEFAULT 0,
-    shares_count        INT DEFAULT 0,
-    comments_count      INT DEFAULT 0,
-    reactions_count     INT DEFAULT 0,
-    search_keywords     VARCHAR(100) DEFAULT '',
-    collected_by_id     INT NULL,
-    raw_data            JSON,
-    FOREIGN KEY (collected_by_id) REFERENCES fg_users(id) ON DELETE SET NULL,
-    INDEX idx_platform_date     (platform, collected_at),
-    INDEX idx_account           (account_name),
-    INDEX idx_link_status       (link_status)
+CREATE TABLE IF NOT EXISTS fg_contenus_collectes (
+    id            INT AUTO_INCREMENT PRIMARY KEY,
+    platform      ENUM('facebook', 'tiktok', 'twitter', 'manual') DEFAULT 'facebook',
+    text_content  LONGTEXT NOT NULL,
+    account_name  VARCHAR(100) NOT NULL,
+    collected_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_platform (platform)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
--- TABLE : Commentaires des contenus
+-- 4. TABLE : Commentaires des posts
+-- Ancien nom : fg_content_comments
 -- ============================================================
-CREATE TABLE IF NOT EXISTS fg_content_comments (
-    id              INT AUTO_INCREMENT PRIMARY KEY,
-    content_id      INT NOT NULL,
-    comment_id      VARCHAR(100) DEFAULT '',
-    author_name     VARCHAR(100) NOT NULL,
-    text            TEXT NOT NULL,
-    published_at    DATETIME NULL,
-    likes_count     INT DEFAULT 0,
-    FOREIGN KEY (content_id) REFERENCES fg_collected_contents(id) ON DELETE CASCADE,
-    INDEX idx_content (content_id)
+CREATE TABLE IF NOT EXISTS fg_commentaires (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    content_id  INT NOT NULL,
+    author_name VARCHAR(100) NOT NULL,
+    text        TEXT NOT NULL,
+    FOREIGN KEY (content_id) REFERENCES fg_contenus_collectes(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
--- TABLE : Résultats d'analyse IA
+-- 5. TABLE : Résultats de l'analyse IA et validation
+-- Ancien nom : fg_analysis_results
 -- ============================================================
-CREATE TABLE IF NOT EXISTS fg_analysis_results (
-    id                              INT AUTO_INCREMENT PRIMARY KEY,
-    content_id                      INT NOT NULL UNIQUE,
-    predicted_category_id           INT NULL,
-    confidence_score                FLOAT NOT NULL DEFAULT 0.0,
-    status                          ENUM('pending','processing','completed','failed','requires_review') DEFAULT 'pending',
-    scores_breakdown                JSON,
-    detected_keywords               JSON,
-    model_used                      VARCHAR(100) DEFAULT '',
-    model_version                   VARCHAR(50)  DEFAULT '',
-    analyzed_at                     DATETIME DEFAULT CURRENT_TIMESTAMP,
-    analysis_duration_ms            INT NULL,
-    human_validation                ENUM('pending','confirmed','rejected','escalated') DEFAULT 'pending',
-    validated_by_id                 INT NULL,
-    validated_at                    DATETIME NULL,
-    validation_notes                TEXT DEFAULT '',
-    applicable_mauritanian_law      TEXT DEFAULT '',
-    applicable_facebook_policy      TEXT DEFAULT '',
-    is_flagged                      TINYINT(1) DEFAULT 0,
-    flagged_by_id                   INT NULL,
-    FOREIGN KEY (content_id)            REFERENCES fg_collected_contents(id) ON DELETE CASCADE,
+CREATE TABLE IF NOT EXISTS fg_resultats_analyse (
+    id                     INT AUTO_INCREMENT PRIMARY KEY,
+    content_id             INT NOT NULL UNIQUE,
+    predicted_category_id  INT NULL,
+    confidence_score       FLOAT NOT NULL DEFAULT 0.0,
+    justification_keywords JSON NULL,
+    status                 ENUM('pending', 'processing', 'completed', 'failed') DEFAULT 'pending',
+    analyzed_at            DATETIME DEFAULT CURRENT_TIMESTAMP,
+    human_validation       ENUM('pending', 'confirmed', 'rejected') DEFAULT 'pending',
+    validated_by_id        INT NULL,
+    FOREIGN KEY (content_id)             REFERENCES fg_contenus_collectes(id) ON DELETE CASCADE,
     FOREIGN KEY (predicted_category_id) REFERENCES fg_categories(id) ON DELETE SET NULL,
-    FOREIGN KEY (validated_by_id)       REFERENCES fg_users(id) ON DELETE SET NULL,
-    FOREIGN KEY (flagged_by_id)         REFERENCES fg_users(id) ON DELETE SET NULL,
-    INDEX idx_status        (status),
-    INDEX idx_category      (predicted_category_id),
-    INDEX idx_confidence    (confidence_score),
-    INDEX idx_flagged       (is_flagged),
-    INDEX idx_analyzed_at   (analyzed_at)
+    FOREIGN KEY (validated_by_id)        REFERENCES fg_utilisateurs(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
--- TABLE : Jobs de collecte Apify
+-- 6. TABLE : Tâches de collecte Apify (Scraping Jobs)
+-- Ancien nom : fg_collection_jobs
 -- ============================================================
-CREATE TABLE IF NOT EXISTS fg_collection_jobs (
-    id              INT AUTO_INCREMENT PRIMARY KEY,
-    apify_run_id    VARCHAR(100) DEFAULT '',
-    keywords        JSON,
-    platform        VARCHAR(20) DEFAULT 'facebook',
-    max_posts       INT DEFAULT 50,
-    status          ENUM('queued','running','completed','failed','cancelled') DEFAULT 'queued',
-    started_by_id   INT NULL,
-    started_at      DATETIME DEFAULT CURRENT_TIMESTAMP,
-    completed_at    DATETIME NULL,
-    posts_collected INT DEFAULT 0,
-    error_message   TEXT DEFAULT '',
-    FOREIGN KEY (started_by_id) REFERENCES fg_users(id) ON DELETE SET NULL,
-    INDEX idx_status     (status),
-    INDEX idx_started_at (started_at)
+CREATE TABLE IF NOT EXISTS fg_contenus_collectes (
+    id            INT AUTO_INCREMENT PRIMARY KEY,
+    tache_id      INT NULL, -- NOUVEAU : Le lien vers la tâche de collecte
+    platform      ENUM('facebook', 'tiktok', 'twitter', 'manual') DEFAULT 'facebook',
+    text_content  LONGTEXT NOT NULL,
+    account_name  VARCHAR(100) NOT NULL,
+    collected_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_platform (platform),
+    -- NOUVEAU : La relation mathématique (Foreign Key)
+    FOREIGN KEY (tache_id) REFERENCES fg_taches_collecte(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
--- DONNÉES INITIALES : Catégories
+-- 7. TABLE : Logs d'activité (Audit de sécurité)
+-- Ancien nom : fg_activity_logs
 -- ============================================================
-INSERT IGNORE INTO fg_categories (`key`, name, description, severity, color_hex, icon, mauritanian_law_reference, facebook_policy_reference) VALUES
-('fake_news',         'Fake News',          'Fausses informations délibérément diffusées',             'high',     '#EF4444', 'alert-triangle', 'Loi n° 2016-019 relative à la cybercriminalité - Art. 12 : Diffusion de fausses informations',     'Politique Facebook - Section Intégrité et authenticité'),
-('hate_speech',       'Discours de Haine',  'Contenu incitant à la haine envers un groupe',            'critical', '#DC2626', 'shield-alert',   'Code pénal mauritanien - Art. 306 : Incitation à la haine raciale ou religieuse',                'Standards communautaires Facebook - Discours haineux'),
-('cyberbullying',     'Cyberharcèlement',   'Harcèlement, intimidation ou menaces en ligne',           'high',     '#F97316', 'user-x',         'Loi n° 2016-019 - Art. 15 : Harcèlement électronique',                                         'Standards communautaires Facebook - Intimidation et harcèlement'),
-('disinformation',    'Désinformation',     'Information trompeuse diffusée sans vérification',        'high',     '#F59E0B', 'info',           'Loi n° 2016-019 - Art. 13 : Propagation de fausses nouvelles',                                 'Politique Facebook - Informations erronées'),
-('dangerous_content', 'Contenu Dangereux',  'Contenu pouvant causer un préjudice physique ou moral',   'critical', '#7C3AED', 'zap',            'Code pénal mauritanien - Art. 178 : Incitation à la violence',                                 'Standards communautaires Facebook - Violence et incitation'),
-('safe',              'Contenu Sûr',        'Contenu ne présentant pas de risque détecté',             'low',      '#10B981', 'check-circle',   '', '');
-
--- ============================================================
--- Vérification finale
--- ============================================================
-SELECT 'Tables créées avec succès !' AS Statut;
-SHOW TABLES;
+CREATE TABLE IF NOT EXISTS fg_journaux_activite (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    user_id    INT NULL,
+    action     VARCHAR(50) NOT NULL,
+    timestamp  DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES fg_utilisateurs(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
